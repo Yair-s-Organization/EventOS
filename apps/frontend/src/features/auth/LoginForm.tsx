@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { FieldMessage } from "../../components/atoms/FieldMessage/FieldMessage";
 import { Input } from "../../components/atoms/Input/Input";
 import { Button } from "../../components/atoms/Button/Button";
@@ -9,6 +10,10 @@ import { AuthLayout } from "../../components/templates/AuthLayout";
 import { Modal } from "../../components/molecules/Modal";
 import { getAuthPathWithReturnUrl } from "../event-details/utils/eventReturnUrl";
 import { useLoginForm } from "../auth/hooks/useLoginForm";
+import {
+  leerMotivoCierreSesionUnica,
+  limpiarMotivoCierreSesionUnica,
+} from "../../lib/apiClient";
 import { useLocation } from "react-router";
 
 export function LoginForm() {
@@ -32,8 +37,35 @@ export function LoginForm() {
   const cierreSesionNoConfirmado =
     location.state?.cierreSesionNoConfirmado === true;
 
+  const [sesionCerradaPorOtroDispositivo] = useState(
+    () =>
+      location.state?.sesionCerradaPorOtroDispositivo === true ||
+      leerMotivoCierreSesionUnica(),
+  );
+
+  useEffect(() => {
+    if (sesionCerradaPorOtroDispositivo) {
+      limpiarMotivoCierreSesionUnica();
+    }
+  }, [sesionCerradaPorOtroDispositivo]);
+
   return (
     <AuthLayout title="Iniciar Sesión" generalError={errors.general}>
+      {sesionCerradaPorOtroDispositivo && (
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 font-merriweather text-sm text-amber-950"
+        >
+          <p className="font-semibold text-amber-900">
+            Tu sesión anterior fue cerrada
+          </p>
+          <p className="mt-1.5 leading-relaxed">
+            Se inició sesión con tu cuenta en otro dispositivo o navegador. Por
+            política de sesión única, la sesión anterior se cerró
+            automáticamente. Inicia sesión nuevamente para continuar.
+          </p>
+        </div>
+      )}
       {cierreSesionNoConfirmado && (
         <div
           role="alert"

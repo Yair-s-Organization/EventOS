@@ -1,12 +1,18 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router";
-import { API_BASE_URL } from "../../../lib/apiClient";
+import {
+  API_BASE_URL,
+  registrarCierreSesionUnica,
+  SESSION_REVALIDATION_EVENT,
+} from "../../../lib/apiClient";
 
 export interface UsuarioSistema {
   idUsuario: number;
   nombre: string;
   correo: string;
   rol: string;
+  esVerificado?: string;
+  tipoCuenta?: string;
   estatus: boolean;
   estado?: "Activo" | "Inactivo";
 }
@@ -15,6 +21,7 @@ export function useGestionUsuarios() {
   const navigate = useNavigate();
   const [usuarios, setUsuarios] = useState<UsuarioSistema[]>([]);
   const [filtroRol, setFiltroRol] = useState("Todos");
+  const [filtroEstado, setFiltroEstado] = useState("Todos");
   const [busqueda, setBusqueda] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -32,16 +39,17 @@ export function useGestionUsuarios() {
     setLoading(true);
     try {
       const params = new URLSearchParams();
-      
+
       if (busqueda.trim()) {
         params.append("buscar", busqueda.trim());
       }
 
-      if (filtroRol === "Activo" || filtroRol === "Inactivo") {
-        params.append("estado", filtroRol);
-      } 
-      else if (filtroRol !== "Todos") {
+      if (filtroRol !== "Todos") {
         params.append("rol", filtroRol);
+      }
+
+      if (filtroEstado !== "Todos") {
+        params.append("estado", filtroEstado);
       }
 
       const queryString = params.toString() ? `?${params.toString()}` : "";
@@ -56,6 +64,10 @@ export function useGestionUsuarios() {
         setUsuarios(data);
       } else {
         const errData = await response.json().catch(() => ({}));
+        if (response.status === 401 || response.status === 403) {
+          registrarCierreSesionUnica(errData.message);
+          window.dispatchEvent(new Event(SESSION_REVALIDATION_EVENT));
+        }
         console.error("Error al cargar usuarios:", errData.message || response.statusText);
       }
     } catch (err) {
@@ -63,7 +75,7 @@ export function useGestionUsuarios() {
     } finally {
       setLoading(false);
     }
-  }, [busqueda, filtroRol]);
+  }, [busqueda, filtroRol, filtroEstado]);
 
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
@@ -71,7 +83,13 @@ export function useGestionUsuarios() {
     }, 300);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [busqueda, filtroRol, cargarUsuarios]);
+  }, [busqueda, filtroRol, filtroEstado, cargarUsuarios]);
+
+  const resetFiltros = () => {
+    setBusqueda("");
+    setFiltroRol("Todos");
+    setFiltroEstado("Todos");
+  };
 
   const abrirModalCambioEstatus = (usuario: UsuarioSistema) => {
     setUsuarioSeleccionado(usuario);
@@ -105,6 +123,10 @@ export function useGestionUsuarios() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          registrarCierreSesionUnica(data.message);
+          window.dispatchEvent(new Event(SESSION_REVALIDATION_EVENT));
+        }
         throw new Error(data.message || "No se pudo actualizar el estado de la cuenta.");
       }
 
@@ -141,8 +163,11 @@ export function useGestionUsuarios() {
     usuarios,
     filtroRol,
     setFiltroRol,
+    filtroEstado,
+    setFiltroEstado,
     busqueda,
     setBusqueda,
+    resetFiltros,
     loading,
     modalConfirmacion,
     modalExito,

@@ -51,9 +51,9 @@ export const documentoOptions = crearUploadOptions(
 );
 
 export const documentoVerificacionOptions = crearUploadOptions(
-  ['application/pdf'],
+  ['application/pdf', 'image/jpeg', 'image/png'],
   5,
-  'Solo se admiten documentos en formato PDF.',
+  'Solo se admiten documentos en formato PDF o imágenes JPG, JPEG o PNG.',
 );
 
 /** Verifica por magic bytes que el buffer corresponda a un archivo PDF (%PDF-). */
@@ -62,4 +62,43 @@ export function esPdfValido(buffer: Buffer): boolean {
     return false;
   }
   return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+}
+
+/** Verifica por magic bytes que el buffer corresponda a PDF, JPEG o PNG. */
+export function esDocumentoVerificacionValido(
+  buffer: Buffer,
+  mimetype?: string,
+): boolean {
+  if (!buffer || buffer.length < 4) {
+    return false;
+  }
+
+  if (esPdfValido(buffer)) {
+    return !mimetype || mimetype === 'application/pdf';
+  }
+
+  const esJpeg =
+    buffer.length >= 3 &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff;
+  if (esJpeg) {
+    return !mimetype || mimetype === 'image/jpeg';
+  }
+
+  const esPng =
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a;
+  if (esPng) {
+    return !mimetype || mimetype === 'image/png';
+  }
+
+  return false;
 }

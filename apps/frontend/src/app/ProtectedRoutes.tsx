@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
-import { Navigate, Outlet } from "react-router";
+import { Navigate, Outlet, useLocation } from "react-router";
 import {
   ApiError,
   apiRequest,
+  esMensajeSesionReemplazada,
+  registrarCierreSesionUnica,
   SESSION_REVALIDATION_EVENT,
 } from "../lib/apiClient";
+import { getAuthPathWithReturnUrl, getEventReturnPath } from "../features/event-details/utils/eventReturnUrl";
 
 interface ProtectedRouteProps {
   allowedRoles: string[];
@@ -18,7 +21,7 @@ export interface PerfilAutenticado {
 type EstadoSesion =
   | { tipo: "cargando" }
   | { tipo: "autenticado"; perfil: PerfilAutenticado; token: string }
-  | { tipo: "sinSesion" }
+  | { tipo: "sinSesion"; sesionUnica?: boolean }
   | { tipo: "error" };
 
 function esPerfilAutenticado(valor: unknown): valor is PerfilAutenticado {
@@ -70,6 +73,7 @@ function obtenerRutaPorRol(rol: string): string {
 }
 
 export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
+  const location = useLocation();
   const token = localStorage.getItem("token");
   const [estado, setEstado] = useState<EstadoSesion>({ tipo: "cargando" });
   const [intento, setIntento] = useState(0);
@@ -148,12 +152,17 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
           error instanceof ApiError &&
           (error.status === 401 || error.status === 403)
         ) {
+          const sesionUnica = esMensajeSesionReemplazada(error.message);
+          if (sesionUnica) {
+            registrarCierreSesionUnica(error.message);
+          }
+
           if (localStorage.getItem("token") === token) {
             localStorage.removeItem("token");
             localStorage.removeItem("usuario");
           }
 
-          setEstado({ tipo: "sinSesion" });
+          setEstado({ tipo: "sinSesion", sesionUnica });
           return;
         }
 
@@ -167,7 +176,14 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   }, [token, intento, revalidacion]);
 
   if (estado.tipo === "sinSesion") {
-    return <Navigate to="/login" replace />;
+    const returnEventPath = getEventReturnPath(location.pathname);
+    return (
+      <Navigate
+        to={getAuthPathWithReturnUrl("/login", returnEventPath)}
+        state={estado.sesionUnica ? { sesionCerradaPorOtroDispositivo: true } : undefined}
+        replace
+      />
+    );
   }
 
   if (

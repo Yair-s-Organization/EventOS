@@ -12,7 +12,7 @@ import { VerificacionEntity } from '../../auth/entities/verificacion.entity';
 import { RolEntity } from '../entities/rol.entity';
 import { MailService } from '../../reservas/services/mail.service';
 import { StorageService } from '../../../common/storage/storage.service';
-import { esPdfValido } from '../../../common/upload/upload.options';
+import { esDocumentoVerificacionValido } from '../../../common/upload/upload.options';
 import {
   EstadoVerificacion,
   TipoCuentaUsuario,
@@ -153,7 +153,7 @@ export class UsuariosService {
     file: Express.Multer.File,
   ) {
     if (!file) {
-      throw new BadRequestException('El documento PDF es obligatorio');
+      throw new BadRequestException('El documento probatorio es obligatorio.');
     }
 
     const usuario = await this.usuarioRepository.findOne({
@@ -235,8 +235,10 @@ export class UsuariosService {
         throw new BadRequestException('Tipo de perfil no válido');
     }
 
-    if (!esPdfValido(file.buffer)) {
-      throw new BadRequestException('El archivo no es un PDF válido.');
+    if (!esDocumentoVerificacionValido(file.buffer, file.mimetype)) {
+      throw new BadRequestException(
+        'El archivo no corresponde a un PDF, JPG, JPEG o PNG válido.',
+      );
     }
 
     const key = await this.storageService.upload(

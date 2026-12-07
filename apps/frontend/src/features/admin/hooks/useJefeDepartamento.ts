@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router";
-import { API_BASE_URL } from "../../../lib/apiClient";
+import {
+  API_BASE_URL,
+  registrarCierreSesionUnica,
+  SESSION_REVALIDATION_EVENT,
+} from "../../../lib/apiClient";
 
 export interface CandidatoJefe {
   idUsuario: number;
@@ -42,7 +46,14 @@ export function useJefeDepartamento() {
         },
       });
 
-      if (!response.ok) throw new Error("Error al obtener los datos");
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          const errData = await response.json().catch(() => ({}));
+          registrarCierreSesionUnica(errData.message);
+          window.dispatchEvent(new Event(SESSION_REVALIDATION_EVENT));
+        }
+        throw new Error("Error al obtener los datos");
+      }
 
       const data = await response.json();
       if (tab === "asignar") {

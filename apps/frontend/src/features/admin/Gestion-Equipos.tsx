@@ -30,7 +30,7 @@ export function GestionEquipos() {
         <PageHeader
           title="Mapa visual de inventario"
           description={`${nombre}`}
-          back={{ to: "/gestion-espacios", label: "Volver a Gestión de Espacios" }}
+          back={{ to: "/gestion-espacios", label: "Volver a Gestión de espacios físicos" }}
         />
 
         {loading && <p className="text-sm text-gray-600">Cargando equipos...</p>}

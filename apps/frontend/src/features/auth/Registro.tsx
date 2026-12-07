@@ -69,77 +69,11 @@ export function Registro() {
           <div className="grid grid-cols-1 md:grid-cols-2 md:grid-rows-[auto_auto_auto_auto] gap-y-4 md:gap-y-6 md:gap-x-8 items-start font-merriweather">
             <div className="md:col-start-1 md:row-start-1">
               <h2 className="text-lg sm:text-[20px] font-merriweather font-semibold text-gray-900 pb-1 border-b border-gray-100 md:border-b-0">
-                Datos de la Cuenta
-              </h2>
-            </div>
-
-            <div className="md:col-start-1 md:row-start-2">
-              <FormField
-                label="Correo Electrónico"
-                htmlFor="correo"
-                errorMessage={errors.correo}
-              >
-                <Input
-                  id="correo"
-                  name="correo"
-                  type="email"
-                  placeholder="Ingresa tu correo electrónico"
-                  value={formData.correo}
-                  onChange={handleChange}
-                  disabled={correoBloqueadoPorInvitacion || validandoInvitacion}
-                  hasError={!!errors.correo}
-                  aria-describedby="email-error"
-                />
-                {!errors.correo && (
-                  <div className="mt-1 -mb-7">
-                    <FieldMessage variant="helper">
-                      {correoBloqueadoPorInvitacion
-                        ? "Este correo corresponde a tu invitación y quedará vinculado automáticamente."
-                        : "Usa tu correo institucional (@ipn.mx, @alumno.ipn.mx) o tu cuenta personal."}
-                    </FieldMessage>
-                  </div>
-                )}
-              </FormField>
-            </div>
-
-            <div className="md:col-start-1 md:row-start-3">
-              <PasswordField
-                id="contrasena"
-                name="contrasena"
-                label="Contraseña"
-                placeholder="Ejemplo01!"
-                value={formData.contrasena}
-                onChange={handleChange}
-                error={errors.contrasena}
-              />
-              {!errors.contrasena && (
-                <div className="mt-1.5">
-                  <FieldMessage variant="helper">
-                    Tu contraseña debe tener entre 8 y 64 caracteres, y contener al menos: una mayúscula, una minúscula, un número y un carácter especial (ej. @, $, !, %, *, ?, &, _, -).
-                  </FieldMessage>
-                </div>
-              )}
-            </div>
-
-            <div className="md:col-start-1 md:row-start-4">
-              <PasswordField
-                id="confirmarContrasena"
-                name="confirmarContrasena"
-                label="Confirmar contraseña"
-                placeholder="Ejemplo01!"
-                value={formData.confirmarContrasena}
-                onChange={handleChange}
-                error={errors.confirmarContrasena}
-              />
-            </div>
-
-            <div className="md:col-start-2 md:row-start-1 mt-6 pt-4 border-t border-gray-100 md:mt-0 md:pt-0 md:border-t-0">
-              <h2 className="text-lg sm:text-[20px] font-merriweather font-semibold text-gray-900 pb-1 border-b border-gray-100 md:border-b-0">
                 Datos Personales
               </h2>
             </div>
 
-            <div className="md:col-start-2 md:row-start-2">
+            <div className="md:col-start-1 md:row-start-2">
               <FormField
                 label="Nombre(s)"
                 htmlFor="nombre"
@@ -158,7 +92,7 @@ export function Registro() {
               </FormField>
             </div>
 
-            <div className="md:col-start-2 md:row-start-3">
+            <div className="md:col-start-1 md:row-start-3">
               <FormField
                 label="Apellido Paterno"
                 htmlFor="apellidoPa"
@@ -177,7 +111,7 @@ export function Registro() {
               </FormField>
             </div>
 
-            <div className="md:col-start-2 md:row-start-4">
+            <div className="md:col-start-1 md:row-start-4">
               <FormField
                 label="Apellido Materno"
                 htmlFor="apellidoMaterno"
@@ -195,7 +129,75 @@ export function Registro() {
                 />
               </FormField>
             </div>
+
+            <div className="md:col-start-2 md:row-start-1 mt-6 pt-4 border-t border-gray-100 md:mt-0 md:pt-0 md:border-t-0">
+              <h2 className="text-lg sm:text-[20px] font-merriweather font-semibold text-gray-900 pb-1 border-b border-gray-100 md:border-b-0">
+                Datos de la Cuenta
+              </h2>
+            </div>
+
+            <div className="md:col-start-2 md:row-start-2">
+              <FormField
+                label="Correo Electrónico"
+                htmlFor="correo"
+                errorMessage={errors.correo}
+                mensajeAyuda={
+                  correoBloqueadoPorInvitacion
+                    ? "Este correo corresponde a tu invitación y quedará vinculado automáticamente."
+                    : "Acepta @ipn.mx, @alumno.ipn.mx y correos personales (Gmail, Outlook, etc.)."
+                }
+              >
+                <Input
+                  id="correo"
+                  name="correo"
+                  type="email"
+                  placeholder="Ingresa tu correo electrónico"
+                  value={formData.correo}
+                  onChange={handleChange}
+                  disabled={correoBloqueadoPorInvitacion || validandoInvitacion}
+                  hasError={!!errors.correo}
+                  aria-describedby="email-error"
+                />
+              </FormField>
+            </div>
+
+            <div className="md:col-start-2 md:row-start-3 md:pt-1.5">
+              <PasswordField
+                id="contrasena"
+                name="contrasena"
+                label="Contraseña"
+                placeholder="Ejemplo01!"
+                value={formData.contrasena}
+                onChange={handleChange}
+                error={errors.contrasena}
+              />
+              {!errors.contrasena && (
+                <div className="mt-1.5">
+                  <FieldMessage variant="helper">
+                    Entre 8 y 64 caracteres, sin espacios, con al menos: una mayúscula, una minúscula, un número y un carácter especial (ej. @, $, !, %, *, ?, &, _, -).
+                  </FieldMessage>
+                </div>
+              )}
+            </div>
+
+            <div className="md:col-start-2 md:row-start-4 md:pt-1.5">
+              <PasswordField
+                id="confirmarContrasena"
+                name="confirmarContrasena"
+                label="Confirmar contraseña"
+                placeholder="Ejemplo01!"
+                value={formData.confirmarContrasena}
+                onChange={handleChange}
+                error={errors.confirmarContrasena}
+              />
+            </div>
           </div>
+
+          {!correoBloqueadoPorInvitacion && (
+            <p className="text-center text-xs text-gray-600 font-merriweather">
+              Te enviaremos un enlace de confirmación por correo. Si no lo ves en unos minutos, revisa tu carpeta de <strong>Spam o correo no deseado</strong>.
+            </p>
+          )}
 
           <div className="flex justify-center pt-2">
             <Button
@@ -284,9 +286,8 @@ export function Registro() {
                 confirmado, tu cuenta quedará dada de alta y podrás iniciar
                 sesión.
               </p>
-              <p className="text-amber-800 italic pt-1 border-t border-amber-200/70">
-                * Recuerda revisar tu carpeta de spam o correo no deseado. El
-                enlace expira en 15 minutos.
+              <p className="text-amber-900 font-semibold pt-1.5 border-t border-amber-200/70">
+                Importante: Revisa también tu carpeta de Spam o correo no deseado si no encuentras el mensaje en tu bandeja de entrada. El enlace expira en 15 minutos.
               </p>
             </div>
             <div className="flex justify-center pt-2">

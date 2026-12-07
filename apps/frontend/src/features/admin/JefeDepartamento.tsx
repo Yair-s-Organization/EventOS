@@ -35,7 +35,7 @@ export function JefeDepartamento() {
     <PageContainer>
       <div className="space-y-6 text-gray-800">
         <PageHeader
-          title="Asignar Jefe de Departamento"
+          title="Jefes de departamento"
           description="Gestiona los permisos y asignaciones de jefaturas departamentales"
           back={{ to: "/menu-admin", label: "Volver al menú" }}
         />

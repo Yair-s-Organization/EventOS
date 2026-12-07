@@ -1,13 +1,31 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import ReCAPTCHA from "react-google-recaptcha";
-import { useNavigate, useSearchParams } from "react-router";
-import { API_BASE_URL } from "../../../lib/apiClient";
-import { getEventReturnPath } from "../../event-details/utils/eventReturnUrl";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
+import {
+  API_BASE_URL,
+  limpiarMotivoCierreSesionUnica,
+} from "../../../lib/apiClient";
+import {
+  clearPendingReturnPath,
+  getEventReturnPath,
+  readPendingReturnPath,
+  savePendingReturnPath,
+} from "../../event-details/utils/eventReturnUrl";
 
 export function useLoginForm() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const returnPath = getEventReturnPath(searchParams.get("returnUrl"));
+  const returnPath =
+    getEventReturnPath(
+      searchParams.get("returnTo") ??
+        searchParams.get("returnUrl") ??
+        (location.state as { returnTo?: string } | null)?.returnTo,
+    ) ?? readPendingReturnPath();
+
+  useEffect(() => {
+    savePendingReturnPath(returnPath);
+  }, [returnPath]);
 
   const [formData, setFormData] = useState({
     correo: "",
@@ -47,7 +65,7 @@ export function useLoginForm() {
       if (!value.trim()) {
         setErrors((prev) => ({ ...prev, correo: "El correo electrónico es requerido." }));
       } else if (!/\S+@\S+\.\S+/.test(value)) {
-        setErrors((prev) => ({ ...prev, correo: "Ingresa un correo valido. Ejemplo: usuario@alumno.ipn.mx" }));
+        setErrors((prev) => ({ ...prev, correo: "Ingresa un correo válido. Ejemplo: usuario@alumno.ipn.mx" }));
       } else {
         setErrors((prev) => ({ ...prev, correo: "" }));
       }
@@ -56,6 +74,8 @@ export function useLoginForm() {
     if (name === "contrasena") {
       if (!value) {
         setErrors((prev) => ({ ...prev, contrasena: "La contraseña es requerida." }));
+      } else if (/\s/.test(value)) {
+        setErrors((prev) => ({ ...prev, contrasena: "La contraseña no puede contener espacios." }));
       } else {
         setErrors((prev) => ({ ...prev, contrasena: "" }));
       }
@@ -76,12 +96,15 @@ export function useLoginForm() {
       newCorreoError = "El correo electrónico es requerido.";
       hasError = true;
     } else if (!/\S+@\S+\.\S+/.test(formData.correo)) {
-      newCorreoError = "Ingresa un correo valido. Ejemplo: usuario@alumno.ipn.mx";
+      newCorreoError = "Ingresa un correo válido. Ejemplo: usuario@alumno.ipn.mx";
       hasError = true;
     }
 
     if (!formData.contrasena) {
       newContrasenaError = "La contraseña es requerida.";
+      hasError = true;
+    } else if (/\s/.test(formData.contrasena)) {
+      newContrasenaError = "La contraseña no puede contener espacios.";
       hasError = true;
     }
 
@@ -150,8 +173,10 @@ export function useLoginForm() {
 
       localStorage.setItem("token", data.access_token);
       localStorage.setItem("usuario", JSON.stringify(data.usuario));
+      limpiarMotivoCierreSesionUnica();
 
       const rol = data.usuario?.tipoCuenta;
+      clearPendingReturnPath();
 
       if (returnPath) {
         navigate(returnPath, { replace: true });

@@ -5,6 +5,28 @@ export const API_BASE_URL = (
 
 
 export const SESSION_REVALIDATION_EVENT = "eventos:session-revalidation";
+export const SESSION_CLOSED_REASON_KEY = "eventos:sessionClosedReason";
+
+export function esMensajeSesionReemplazada(message: string): boolean {
+  return /otro inicio de sesi[oó]n|reemplazada/i.test(message);
+}
+
+export function registrarCierreSesionUnica(message?: string): void {
+  if (typeof window === "undefined") return;
+  if (message && esMensajeSesionReemplazada(message)) {
+    window.sessionStorage.setItem(SESSION_CLOSED_REASON_KEY, "sesion_unica");
+  }
+}
+
+export function leerMotivoCierreSesionUnica(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.sessionStorage.getItem(SESSION_CLOSED_REASON_KEY) === "sesion_unica";
+}
+
+export function limpiarMotivoCierreSesionUnica(): void {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.removeItem(SESSION_CLOSED_REASON_KEY);
+}
 
 export class ApiError extends Error {
   constructor(
@@ -85,6 +107,10 @@ export async function apiRequest<T>(
       } else if (Array.isArray(value)) {
         message = value.map(String).join(", ");
       }
+    }
+
+    if (response.status === 401 || response.status === 403) {
+      registrarCierreSesionUnica(message);
     }
 
     const codigo = data && typeof data === "object" && "codigo" in data && typeof data.codigo === "string"

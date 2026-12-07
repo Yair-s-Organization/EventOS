@@ -46,6 +46,7 @@ import { ControlAcceso } from "../features/logistics/ControlAcceso";
 import { EscanearBoleto } from "../features/logistics/EscanearBoleto";
 
 import { AgregarLogistica } from "../features/organizer/components/AgregarLogistica";
+import { NotFoundPage, NotFoundRoute } from "../features/errors/NotFoundPage";
 
 export function AppRouter() {
   return (
@@ -130,7 +131,9 @@ export function AppRouter() {
           </Route>
         </Route>
 
-        <Route path="*" element={<Navigate to="/cartelera" replace />} />
+        <Route element={<NotFoundRoute />}>
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
       </Routes>
     </BrowserRouter>
   );

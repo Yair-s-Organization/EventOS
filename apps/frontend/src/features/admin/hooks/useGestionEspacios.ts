@@ -1,6 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router";
-import { API_BASE_URL } from "../../../lib/apiClient";
+import { ordenarRecintosLogicamente } from "@eventos/shared";
+import {
+  API_BASE_URL,
+  registrarCierreSesionUnica,
+  SESSION_REVALIDATION_EVENT,
+} from "../../../lib/apiClient";
 
 export interface Espacio {
   idRecinto: number;
@@ -36,11 +41,15 @@ export function useGestionEspacios() {
 
       if (!response.ok) {
         const errorText = await response.text();
+        if (response.status === 401 || response.status === 403) {
+          registrarCierreSesionUnica(errorText);
+          window.dispatchEvent(new Event(SESSION_REVALIDATION_EVENT));
+        }
         throw new Error(`Error ${response.status}: ${errorText || "No se pudieron obtener los espacios."}`);
       }
 
       const data = await response.json();
-      setEspacios(data);
+      setEspacios(Array.isArray(data) ? ordenarRecintosLogicamente(data) : []);
     } catch (err: any) {
       setError(err.message || "Error de conexión con el servidor.");
     } finally {
@@ -74,6 +83,10 @@ export function useGestionEspacios() {
       const data = await response.json();
 
       if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          registrarCierreSesionUnica(data.message);
+          window.dispatchEvent(new Event(SESSION_REVALIDATION_EVENT));
+        }
         throw new Error(data.message || "No se pudo actualizar el estado del recinto.");
       }
 

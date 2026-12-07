@@ -41,10 +41,10 @@ export class UsuariosController {
     return await this.usuariosService.obtenerPerfil(idUsuario);
   }
 
-  // Verificación de Identidad con archivo PDF
+  // Verificación de Identidad con documento probatorio (PDF, JPG, JPEG o PNG)
   @ApiOperation({
     summary:
-      'Enviar solicitud de verificación de identidad con PDF (queda Pendiente hasta aprobación de Subdirección)',
+      'Enviar solicitud de verificación de identidad con PDF o imagen (queda Pendiente hasta aprobación de Subdirección)',
   })
   @ApiConsumes('multipart/form-data')
   @Post('verificar')
@@ -57,7 +57,7 @@ export class UsuariosController {
     const idUsuario = Number(req.user.sub ?? req.user.idUsuario);
 
     if (!file) {
-      throw new BadRequestException('El archivo PDF es requerido.');
+      throw new BadRequestException('El documento probatorio es requerido.');
     }
 
     return await this.usuariosService.verificarCuenta(

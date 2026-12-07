@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { API_BASE_URL } from "../../../lib/apiClient";
-import { getAuthPathWithReturnUrl, getEventReturnPath } from "../../event-details/utils/eventReturnUrl";
+import {
+  getAuthPathWithReturnUrl,
+  getEventReturnPath,
+  readPendingReturnPath,
+  savePendingReturnPath,
+} from "../../event-details/utils/eventReturnUrl";
 
 interface DatosInvitacionRegistro {
   nombreEvento: string;
@@ -11,10 +16,20 @@ interface DatosInvitacionRegistro {
 
 export function useRegistro() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const returnPath = getEventReturnPath(searchParams.get("returnUrl"));
+  const returnPath =
+    getEventReturnPath(
+      searchParams.get("returnTo") ??
+        searchParams.get("returnUrl") ??
+        (location.state as { returnTo?: string } | null)?.returnTo,
+    ) ?? readPendingReturnPath();
   const tokenInvitacion = searchParams.get("token")?.trim() ?? "";
   const loginPath = getAuthPathWithReturnUrl("/login", returnPath);
+
+  useEffect(() => {
+    savePendingReturnPath(returnPath);
+  }, [returnPath]);
 
   const [formData, setFormData] = useState({
     nombre: "",
@@ -102,7 +117,7 @@ export function useRegistro() {
     };
   }, [tokenInvitacion]);
 
-  const ValidacionContra = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,64}$/;
+  const ValidacionContra = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s]|_)\S{8,64}$/;
   const soloLetrasRegex = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -117,7 +132,7 @@ export function useRegistro() {
       if (!value.trim()) {
         setErrors((prev) => ({ ...prev, correo: "El correo electrónico es requerido." }));
       } else if (!/\S+@\S+\.\S+/.test(value)) {
-        setErrors((prev) => ({ ...prev, correo: "Ingrese un correo valido. Ejemplo: usuario@alumno.ipn.mx" }));
+        setErrors((prev) => ({ ...prev, correo: "Ingresa un correo válido. Ejemplo: usuario@alumno.ipn.mx" }));
       } else {
         setErrors((prev) => ({ ...prev, correo: "" }));
       }
@@ -162,10 +177,12 @@ export function useRegistro() {
     if (name === "contrasena") {
       if (!value) {
         setErrors((prev) => ({ ...prev, contrasena: "La contraseña es requerida." }));
+      } else if (/\s/.test(value)) {
+        setErrors((prev) => ({ ...prev, contrasena: "La contraseña no puede contener espacios." }));
       } else if (!ValidacionContra.test(value)) {
         setErrors((prev) => ({
           ...prev,
-          contrasena: "La contraseña debe tener entre 8 y 64 caracteres, e incluir al menos: una mayúscula, una minúscula, un número y un carácter especial (ej. @, $, !, %, *, ?, &, _, -).",
+          contrasena: "La contraseña debe tener entre 8 y 64 caracteres, sin espacios, e incluir al menos: una mayúscula, una minúscula, un número y un carácter especial (ej. @, $, !, %, *, ?, &, _, -).",
         }));
       } else {
         setErrors((prev) => ({ ...prev, contrasena: "" }));
@@ -181,6 +198,8 @@ export function useRegistro() {
     if (name === "confirmarContrasena") {
       if (!value) {
         setErrors((prev) => ({ ...prev, confirmarContrasena: "Confirma tu contraseña." }));
+      } else if (/\s/.test(value)) {
+        setErrors((prev) => ({ ...prev, confirmarContrasena: "La contraseña no puede contener espacios." }));
       } else if (value !== formData.contrasena) {
         setErrors((prev) => ({ ...prev, confirmarContrasena: "Las contraseñas no coinciden. Verificar que ambas sean idénticas." }));
       } else {
@@ -266,13 +285,19 @@ export function useRegistro() {
     if (isContrasenaEmpty) {
       newContrasenaError = "La contraseña es requerida.";
       hasError = true;
+    } else if (/\s/.test(formData.contrasena)) {
+      newContrasenaError = "La contraseña no puede contener espacios.";
+      hasError = true;
     } else if (!ValidacionContra.test(formData.contrasena)) {
-      newContrasenaError = "La contraseña debe tener entre 8 y 64 caracteres, e incluir al menos: una mayúscula, una minúscula, un número y un carácter especial (ej. @, $, !, %, *, ?, &, _, -).";
+      newContrasenaError = "La contraseña debe tener entre 8 y 64 caracteres, sin espacios, e incluir al menos: una mayúscula, una minúscula, un número y un carácter especial (ej. @, $, !, %, *, ?, &, _, -).";
       hasError = true;
     }
 
     if (isConfirmarEmpty) {
       newConfirmarError = "Confirma tu contraseña.";
+      hasError = true;
+    } else if (/\s/.test(formData.confirmarContrasena)) {
+      newConfirmarError = "La contraseña no puede contener espacios.";
       hasError = true;
     } else if (formData.contrasena !== formData.confirmarContrasena) {
       newConfirmarError = "Las contraseñas no coinciden. Verificar que ambas sean idénticas.";

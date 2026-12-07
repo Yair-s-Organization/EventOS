@@ -4,6 +4,7 @@ import { MainLayout } from "../../../components/templates/MainLayout";
 import {
   ApiError,
   apiRequest,
+  registrarCierreSesionUnica,
   SESSION_REVALIDATION_EVENT,
 } from "../../../lib/apiClient";
 import type { PerfilAutenticado } from "../../../app/ProtectedRoutes";
@@ -113,6 +114,7 @@ export function EventDetailsLayout() {
           error instanceof ApiError &&
           (error.status === 401 || error.status === 403)
         ) {
+          registrarCierreSesionUnica(error.message);
           if (localStorage.getItem("token") === token) {
             localStorage.removeItem("token");
             localStorage.removeItem("usuario");

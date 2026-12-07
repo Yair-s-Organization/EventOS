@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
-import { API_BASE_URL } from "../../../lib/apiClient";
+import {
+  API_BASE_URL,
+  registrarCierreSesionUnica,
+  SESSION_REVALIDATION_EVENT,
+} from "../../../lib/apiClient";
 
 export function useVerificacion() {
   const navigate = useNavigate();
@@ -53,6 +57,23 @@ export function useVerificacion() {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files && e.target.files[0] ? e.target.files[0] : null;
+    if (file) {
+      const extensionValida = /\.(pdf|jpe?g|png)$/i.test(file.name);
+      const tipoValido =
+        file.type === "" ||
+        ["application/pdf", "image/jpeg", "image/png"].includes(file.type);
+      if (!extensionValida && !tipoValido) {
+        setError("Formato no admitido. Sube un archivo PDF, JPG, JPEG o PNG.");
+        setFormData((prev) => ({ ...prev, archivo: null }));
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setError("El archivo excede el tamaño máximo de 5 MB.");
+        setFormData((prev) => ({ ...prev, archivo: null }));
+        return;
+      }
+      setError("");
+    }
     setFormData((prev) => ({ ...prev, archivo: file }));
   };
 
@@ -65,7 +86,7 @@ export function useVerificacion() {
     setError("");
 
     if (!formData.archivo) {
-      setError("Por favor adjunta el archivo PDF correspondiente.");
+      setError("Por favor adjunta el documento probatorio (PDF, JPG, JPEG o PNG).");
       return;
     }
 
@@ -105,6 +126,10 @@ export function useVerificacion() {
       const result = await response.json();
 
       if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          registrarCierreSesionUnica(result.message);
+          window.dispatchEvent(new Event(SESSION_REVALIDATION_EVENT));
+        }
         throw new Error(result.message || "Error al enviar la solicitud de verificación.");
       }
 

@@ -183,8 +183,8 @@ export function DetalleVerificacion() {
   if (cargando) {
     return (
       <PageContainer>
-        <div className="flex min-h-100 items-center justify-center font-merriweather text-gray-600 gap-3">
-          <Clock className="w-6 h-6 animate-spin text-[#5F1B36]" />
+        <div className="flex min-h-100 items-center justify-center font-merriweather text-eventos-body-text gap-3">
+          <Clock className="w-6 h-6 animate-spin text-eventos-primary" />
           <span>Cargando datos de la verificación...</span>
         </div>
       </PageContainer>
@@ -200,7 +200,7 @@ export function DetalleVerificacion() {
             description="Consulta el detalle y documento probatorio de la solicitud seleccionada"
             back={{ to: "/subdireccion/verificaciones", label: "Volver a solicitudes" }}
           />
-          <div className="bg-red-50 border border-red-200 text-red-700 p-6 rounded-xl">
+          <div className="bg-eventos-primary-light/60 border border-eventos-error/40 text-eventos-error p-6 rounded-xl">
             <p className="font-semibold text-lg">Error al cargar la solicitud</p>
             <p className="text-sm mt-1">{error || "No se encontró la solicitud de verificación especificada."}</p>
           </div>
@@ -210,6 +210,17 @@ export function DetalleVerificacion() {
   }
 
   const esPendiente = solicitud.estado === "Pendiente";
+  const archivoEsImagen = (() => {
+    const archivo = solicitud.archivo;
+    if (!archivo) return false;
+    if (/^data:image\//i.test(archivo)) return true;
+    try {
+      const ruta = new URL(archivo, window.location.origin).pathname;
+      return /\.(jpe?g|png|webp)$/i.test(ruta);
+    } catch {
+      return /\.(jpe?g|png|webp)(\?|$)/i.test(archivo);
+    }
+  })();
 
   const renderDatoEspecifico = () => {
     const rol = (solicitud.perfilSolicita || "").toLowerCase();
@@ -259,11 +270,11 @@ export function DetalleVerificacion() {
 
           <div className="pt-2 sm:pt-4">
             {esPendiente ? (
-              <span className="inline-flex items-center justify-center rounded-md bg-[#B59A2A] px-6 py-1.5 text-sm font-semibold text-white shadow-sm font-merriweather">
+              <span className="inline-flex items-center justify-center rounded-md border border-alerta-margen bg-alerta-verificacion px-4 py-1 text-xs sm:text-[14px] font-semibold text-eventos-primary font-merriweather">
                 Pendiente
               </span>
             ) : (
-              <span className="inline-flex items-center justify-center rounded-md bg-[#2D6A28] px-6 py-1.5 text-sm font-semibold text-white shadow-sm font-merriweather">
+              <span className="inline-flex items-center justify-center rounded-md bg-eventos-success px-4 py-1 text-xs sm:text-[14px] font-semibold text-eventos-on-primary shadow-sm font-merriweather">
                 Verificado
               </span>
             )}
@@ -271,8 +282,8 @@ export function DetalleVerificacion() {
         </div>
 
         {mensajeExito && (
-          <div className="bg-green-50 border border-green-200 text-green-800 p-4 rounded-lg flex items-center gap-3">
-            <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0" />
+          <div className="bg-green-50 border border-eventos-success/40 text-eventos-success p-4 rounded-lg flex items-center gap-3">
+            <CheckCircle2 className="w-5 h-5 text-eventos-success shrink-0" />
             <span className="font-semibold">{mensajeExito}</span>
           </div>
         )}
@@ -280,11 +291,11 @@ export function DetalleVerificacion() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pt-2">
         <div className="lg:col-span-5 space-y-6">
           <div className="space-y-3">
-            <h2 className="font-merriweather font-bold text-xl text-gray-900">
+            <h2 className="font-merriweather font-bold text-xl text-eventos-ink">
               Datos del solicitante
             </h2>
 
-            <div className="space-y-2.5 font-merriweather text-[18px] text-gray-800">
+            <div className="space-y-2.5 font-merriweather text-[18px] text-eventos-body-text">
               <p>
                 <span className="font-bold">Fecha de solicitud:</span>{" "}
                 <span>{formatearFechaSolicitud(solicitud.fechaSolicitud)}</span>
@@ -314,7 +325,7 @@ export function DetalleVerificacion() {
               type="button"
               onClick={() => setMostrarModalAprobar(true)}
               disabled={procesando || !esPendiente}
-              className="rounded-md bg-[#2D6A28] hover:bg-[#255721] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50 font-merriweather"
+              className="rounded-md bg-eventos-success hover:bg-eventos-success/90 px-6 py-2.5 text-sm font-semibold text-eventos-on-primary shadow-sm transition-colors cursor-pointer disabled:opacity-50 font-merriweather"
             >
               Verificar usuario
             </button>
@@ -328,7 +339,7 @@ export function DetalleVerificacion() {
                 setMostrarModalRechazar(true);
               }}
               disabled={procesando || !esPendiente}
-              className="rounded-md bg-[#9A2633] hover:bg-[#801f2a] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50 font-merriweather"
+              className="rounded-md bg-eventos-error hover:bg-eventos-primary px-6 py-2.5 text-sm font-semibold text-eventos-on-primary shadow-sm transition-colors cursor-pointer disabled:opacity-50 font-merriweather"
             >
               Rechazar
             </button>
@@ -341,26 +352,34 @@ export function DetalleVerificacion() {
               type="button"
               onClick={cargarDetalle}
               disabled={cargando || procesando}
-              className="rounded-md border border-gray-300 bg-white hover:bg-gray-50 px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-sm transition-colors cursor-pointer disabled:opacity-50 font-merriweather"
+              className="rounded-md border border-eventos-panel-border bg-eventos-surface hover:bg-eventos-panel-surface px-3 py-1.5 text-xs font-semibold text-eventos-body-text shadow-sm transition-colors cursor-pointer disabled:opacity-50 font-merriweather"
             >
               Recargar documento
             </button>
           </div>
 
-          <div className="w-full min-h-130 bg-eventos-divider rounded-2xl border border-gray-300 shadow-inner flex flex-col justify-center items-center overflow-hidden">
+          <div className="w-full min-h-130 bg-eventos-divider rounded-2xl border border-eventos-panel-border shadow-inner flex flex-col justify-center items-center overflow-hidden">
             {solicitud.archivo ? (
-              <iframe
-                src={solicitud.archivo}
-                title="Documento probatorio adjunto"
-                className="w-full h-full min-h-130 border-0 bg-white"
-              />
+              archivoEsImagen ? (
+                <img
+                  src={solicitud.archivo}
+                  alt="Documento probatorio adjunto"
+                  className="max-h-130 w-full object-contain bg-eventos-surface"
+                />
+              ) : (
+                <iframe
+                  src={solicitud.archivo}
+                  title="Documento probatorio adjunto"
+                  className="w-full h-full min-h-130 border-0 bg-eventos-surface"
+                />
+              )
             ) : (
-              <div className="flex flex-col items-center justify-center text-gray-500 p-8 text-center space-y-2">
-                <FileText className="w-16 h-16 text-gray-400" />
-                <p className="font-merriweather font-medium text-base text-gray-700">
+              <div className="flex flex-col items-center justify-center text-eventos-muted-text p-8 text-center space-y-2">
+                <FileText className="w-16 h-16 text-eventos-placeholder-text" />
+                <p className="font-merriweather font-medium text-base text-eventos-body-text">
                   Documento probatorio adjunto
                 </p>
-                <p className="text-sm text-gray-500 max-w-xs">
+                <p className="text-sm text-eventos-muted-text max-w-xs">
                   No se encontró un documento probatorio legible en esta solicitud.
                 </p>
               </div>
@@ -384,7 +403,7 @@ export function DetalleVerificacion() {
           <div className="flex flex-col gap-1">
             <label
               htmlFor="motivoRechazo"
-              className="font-merriweather text-sm font-bold text-gray-800"
+              className="font-merriweather text-sm font-bold text-eventos-ink"
             >
               Motivo de rechazo <span className="text-eventos-error">*</span>
             </label>
@@ -395,7 +414,7 @@ export function DetalleVerificacion() {
                 setMotivoRechazo(e.target.value);
                 if (errorRechazo) setErrorRechazo(null);
               }}
-              className="w-full rounded-md border border-gray-400 bg-white p-2.5 text-sm font-merriweather text-gray-900 focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
+              className="w-full rounded-md border border-eventos-panel-border bg-eventos-surface p-2.5 text-sm font-merriweather text-eventos-ink focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
             >
               <option value="" disabled>
                 Selecciona un motivo...
@@ -420,7 +439,7 @@ export function DetalleVerificacion() {
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="detalleRechazo"
-                className="font-merriweather text-sm font-bold text-gray-800"
+                className="font-merriweather text-sm font-bold text-eventos-ink"
               >
                 Detalle u observaciones adicionales <span className="text-eventos-error">*</span>
               </label>
@@ -433,13 +452,13 @@ export function DetalleVerificacion() {
                   if (errorRechazo) setErrorRechazo(null);
                 }}
                 placeholder="Escribe las razones específicas del rechazo..."
-                className="w-full rounded-md border border-gray-400 bg-white p-2.5 text-sm font-merriweather text-gray-900 focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
+                className="w-full rounded-md border border-eventos-panel-border bg-eventos-surface p-2.5 text-sm font-merriweather text-eventos-ink focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
               />
             </div>
           )}
 
           {errorRechazo && (
-            <div className="flex items-center gap-2 text-sm font-merriweather text-eventos-error bg-red-50 p-2.5 rounded border border-red-200">
+            <div className="flex items-center gap-2 text-sm font-merriweather text-eventos-error bg-eventos-primary-light/60 p-2.5 rounded-lg border border-eventos-error/40">
               <AlertCircle size={16} />
               <span>{errorRechazo}</span>
             </div>
@@ -490,7 +509,7 @@ export function DetalleVerificacion() {
             text="Aprobar usuario"
             type="button"
             variant="success"
-            className="bg-[#2D6A28] hover:bg-[#255721] text-white px-5 py-2"
+            className="bg-eventos-success hover:bg-eventos-success/90 text-eventos-on-primary px-5 py-2"
             loading={procesando}
             loadingText="Aprobando..."
             onClick={handleConfirmarAprobar}
