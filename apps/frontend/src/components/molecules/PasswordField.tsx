@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Label } from "../atoms/Label/Label";
 import { Input } from "../atoms/Input/Input";
 import { FieldMessage } from "../atoms/FieldMessage/FieldMessage";
+import { FormField } from "./FormField";
 import { Eye, EyeOff } from "lucide-react";
 
 interface PasswordFieldProps {
@@ -13,6 +14,8 @@ interface PasswordFieldProps {
   placeholder?: string;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   error?: string;
+  mensajeAyuda?: string;
+  useFormFieldLayout?: boolean;
 }
 
 export function PasswordField({
@@ -24,27 +27,53 @@ export function PasswordField({
   onChange,
   required = false,
   error,
+  mensajeAyuda,
+  useFormFieldLayout = false,
 }: PasswordFieldProps) {
   const [showPassword, setShowPassword] = useState(false);
+
+  const inputConOjo = (
+    <div className="relative">
+      <Input
+        id={id}
+        type={showPassword ? "text" : "password"}
+        name={name}
+        value={value}
+        placeholder={placeholder}
+        onChange={onChange}
+        hasError={!!error}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="pr-10"
+      />
+      <button
+        type="button"
+        onClick={() => setShowPassword(!showPassword)}
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
+        aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+      >
+        {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+      </button>
+    </div>
+  );
+
+  if (useFormFieldLayout) {
+    return (
+      <FormField
+        label={label}
+        htmlFor={id}
+        required={required}
+        errorMessage={error}
+        mensajeAyuda={mensajeAyuda}
+      >
+        {inputConOjo}
+      </FormField>
+    );
+  }
 
   return (
     <div className="flex -mt-1 min-w-0 flex-col justify-end gap-1 font-merriweather text-[16px]">
       <Label htmlFor={id} required={required}>{label}</Label>
-      <div className="relative">
-        <Input
-          id={id}
-          type={showPassword ? "text" : "password"}
-          name={name}
-          value={value}
-          placeholder={placeholder}
-          onChange={onChange}
-          hasError={!!error}
-          aria-describedby={`${id}-error`}
-          className="pr-10"/>
-        <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none" aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}>
-          {showPassword ? (<EyeOff className="w-5 h-5" />) : (<Eye className="w-5 h-5" />)}
-        </button>
-      </div>
+      {inputConOjo}
       {error && (
         <FieldMessage id={`${id}-error`} variant="error" className="mt-1">
           {error}

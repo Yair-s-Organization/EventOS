@@ -13,6 +13,7 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  StreamableFile,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiConsumes } from '@nestjs/swagger';
@@ -95,6 +96,24 @@ export class UsuariosController {
   @Roles(TipoCuentaUsuario.SUBDIRECCION)
   async obtenerDetalleVerificacion(@Param('id', ParseIntPipe) id: number) {
     return await this.usuariosService.obtenerDetalleVerificacion(id);
+  }
+
+  // SUBDIRECCIÓN: Descargar o previsualizar documento probatorio (PDF o imagen)
+  @ApiOperation({
+    summary:
+      'Subdirección: Obtener documento probatorio (PDF o imagen) de una solicitud de verificación',
+  })
+  @Get('verificaciones/:id/archivo')
+  @Roles(TipoCuentaUsuario.SUBDIRECCION)
+  async obtenerArchivoVerificacion(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<StreamableFile> {
+    const { buffer, contentType, nombreArchivo } =
+      await this.usuariosService.obtenerArchivoVerificacion(id);
+    return new StreamableFile(buffer, {
+      type: contentType,
+      disposition: `inline; filename="${nombreArchivo}"`,
+    });
   }
 
   // SUBDIRECCIÓN Botón [Verificar usuario]

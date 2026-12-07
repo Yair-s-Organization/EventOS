@@ -2,8 +2,8 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  NotFoundException,
   OnModuleInit,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   S3Client,
@@ -14,7 +14,8 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
-import { extname } from 'path';
+import { mkdir, readFile, unlink, writeFile } from 'fs/promises';
+import { dirname, extname, relative, resolve, sep } from 'path';
 
 // 'public'  -> se puede ver con URL directa (ej. póster)
 // 'private' -> solo se ve con URL firmada temporal (ej. documento de identidad)
@@ -91,6 +92,23 @@ export class StorageService implements OnModuleInit {
       : (process.env.S3_BUCKET_PRIVATE ?? 'eventos-private');
   }
 
+  private localFallbackPath(
+    key: string,
+    visibilidad: Visibilidad,
+  ): string | null {
+    const cleanKey = key.replace(/^\/+/, '');
+    if (!cleanKey) {
+      return null;
+    }
+    const baseDir = resolve(process.cwd(), 'uploads', visibilidad);
+    const targetPath = resolve(baseDir, cleanKey);
+    const rel = relative(baseDir, targetPath);
+    if (!rel || rel.startsWith('..') || rel.includes(`..${sep}`)) {
+      return null;
+    }
+    return targetPath;
+  }
+
   /** Guarda el archivo y devuelve la KEY (esto es lo que se guarda en la BD). */
   async upload(
     file: Express.Multer.File,
@@ -121,10 +139,15 @@ export class StorageService implements OnModuleInit {
     } catch (error) {
       const err = error as Error;
       if (process.env.NODE_ENV !== 'production') {
-        this.logger.warn(
-          `Storage upload warning (usando fallback simulado): ${err?.message ?? String(error)}`,
-        );
-        return key;
+        const localPath = this.localFallbackPath(key, visibilidad);
+        if (localPath) {
+          await mkdir(dirname(localPath), { recursive: true });
+          await writeFile(localPath, file.buffer);
+          this.logger.warn(
+            `S3 no disponible (${err?.message ?? String(error)}); archivo guardado en respaldo local: ${localPath}`,
+          );
+          return key;
+        }
       }
       this.logger.error(
         `Error al subir archivo a S3 [bucket=${bucket}, key=${key}, ${err?.name ?? 'Error'}]: ${err?.message ?? String(error)}`,
@@ -160,6 +183,50 @@ export class StorageService implements OnModuleInit {
     );
   }
 
+  /** Obtiene el contenido binario de un archivo desde S3 o el respaldo local en desarrollo. */
+  async getObjectBuffer(
+    key: string,
+    visibilidad: Visibilidad,
+  ): Promise<{ buffer: Buffer; contentType: string | null }> {
+    if (process.env.NODE_ENV !== 'production') {
+      const localPath = this.localFallbackPath(key, visibilidad);
+      if (localPath) {
+        try {
+          const buffer = await readFile(localPath);
+          return { buffer, contentType: null };
+        } catch {
+          // Si no existe en respaldo local, intenta leer desde S3
+        }
+      }
+    }
+
+    const bucket = this.bucket(visibilidad);
+    try {
+      const response = await this.s3.send(
+        new GetObjectCommand({ Bucket: bucket, Key: key }),
+      );
+      if (!response.Body) {
+        throw new NotFoundException('El archivo solicitado está vacío.');
+      }
+      const bytes = await response.Body.transformToByteArray();
+      return {
+        buffer: Buffer.from(bytes),
+        contentType: response.ContentType ?? null,
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      const err = error as Error;
+      this.logger.warn(
+        `No se pudo recuperar el archivo [bucket=${bucket}, key=${key}]: ${err?.message ?? String(error)}`,
+      );
+      throw new NotFoundException(
+        'No se encontró el documento probatorio solicitado.',
+      );
+    }
+  }
+
   async delete(key: string, visibilidad: Visibilidad): Promise<void> {
     await this.s3.send(
       new DeleteObjectCommand({ Bucket: this.bucket(visibilidad), Key: key }),
@@ -183,6 +250,12 @@ export class StorageService implements OnModuleInit {
     }
     if (process.env.NODE_ENV === 'test') {
       return;
+    }
+    if (process.env.NODE_ENV !== 'production') {
+      const localPath = this.localFallbackPath(keyOrUrl, visibilidad);
+      if (localPath) {
+        await unlink(localPath).catch(() => undefined);
+      }
     }
     const bucket = this.bucket(visibilidad);
     try {

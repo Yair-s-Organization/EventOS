@@ -1,13 +1,15 @@
 import { CheckCircle2, Mail } from "lucide-react";
 import { Input } from "../../components/atoms/Input/Input";
 import { Button } from "../../components/atoms/Button/Button";
-import { FieldMessage } from "../../components/atoms/FieldMessage/FieldMessage";
 import { TextLink } from "../../components/atoms/TextLink/TextLink";
 import { FormField } from "../../components/molecules/FormField";
 import { PasswordField } from "../../components/molecules/PasswordField";
 import { FeedbackNotice } from "../../components/molecules/FeedbackNotice";
 import { Modal } from "../../components/molecules/Modal";
 import { useRegistro } from "../auth/hooks/useRegistro";
+
+const MENSAJE_REQUISITOS_CONTRASENA =
+  "Entre 8 y 64 caracteres, sin espacios, con al menos: una mayúscula, una minúscula, un número y un carácter especial (ej. @, $, !, %, *, ?, &, _, -).";
 
 export function Registro() {
   const {
@@ -140,7 +142,7 @@ export function Registro() {
               <FormField
                 label="Correo Electrónico"
                 htmlFor="correo"
-                errorMessage={errors.correo}
+                errorMessage={errors.correo || undefined}
                 mensajeAyuda={
                   correoBloqueadoPorInvitacion
                     ? "Este correo corresponde a tu invitación y quedará vinculado automáticamente."
@@ -161,7 +163,7 @@ export function Registro() {
               </FormField>
             </div>
 
-            <div className="md:col-start-2 md:row-start-3 md:pt-1.5">
+            <div className="md:col-start-2 md:row-start-3">
               <PasswordField
                 id="contrasena"
                 name="contrasena"
@@ -169,18 +171,13 @@ export function Registro() {
                 placeholder="Ejemplo01!"
                 value={formData.contrasena}
                 onChange={handleChange}
-                error={errors.contrasena}
+                error={errors.contrasena || undefined}
+                useFormFieldLayout
+                mensajeAyuda={MENSAJE_REQUISITOS_CONTRASENA}
               />
-              {!errors.contrasena && (
-                <div className="mt-1.5">
-                  <FieldMessage variant="helper">
-                    Entre 8 y 64 caracteres, sin espacios, con al menos: una mayúscula, una minúscula, un número y un carácter especial (ej. @, $, !, %, *, ?, &, _, -).
-                  </FieldMessage>
-                </div>
-              )}
             </div>
 
-            <div className="md:col-start-2 md:row-start-4 md:pt-1.5">
+            <div className="md:col-start-2 md:row-start-4">
               <PasswordField
                 id="confirmarContrasena"
                 name="confirmarContrasena"
@@ -188,7 +185,9 @@ export function Registro() {
                 placeholder="Ejemplo01!"
                 value={formData.confirmarContrasena}
                 onChange={handleChange}
-                error={errors.confirmarContrasena}
+                error={errors.confirmarContrasena || undefined}
+                useFormFieldLayout
+                mensajeAyuda={MENSAJE_REQUISITOS_CONTRASENA}
               />
             </div>
           </div>

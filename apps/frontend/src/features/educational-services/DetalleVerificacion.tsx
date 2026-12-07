@@ -46,20 +46,113 @@ export function DetalleVerificacion() {
   const [detalleRechazo, setDetalleRechazo] = useState("");
   const [errorRechazo, setErrorRechazo] = useState<string | null>(null);
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
+  const [archivoBlobUrl, setArchivoBlobUrl] = useState<string | null>(null);
+  const [archivoTipo, setArchivoTipo] = useState<string | null>(null);
+  const [cargandoArchivo, setCargandoArchivo] = useState(false);
+  const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
   const redirectTimeoutRef = useRef<number | null>(null);
+  const archivoUrlRef = useRef<string | null>(null);
+  const archivoAbortRef = useRef<AbortController | null>(null);
+
+  const limpiarArchivoUrl = useCallback(() => {
+    if (archivoUrlRef.current) {
+      URL.revokeObjectURL(archivoUrlRef.current);
+      archivoUrlRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     return () => {
       if (redirectTimeoutRef.current !== null) {
         window.clearTimeout(redirectTimeoutRef.current);
       }
+      archivoAbortRef.current?.abort();
+      limpiarArchivoUrl();
     };
-  }, []);
+  }, [limpiarArchivoUrl]);
 
   const getToken = () => {
     const usuario = JSON.parse(localStorage.getItem("usuario") || "{}");
     return usuario.token || localStorage.getItem("token") || "";
   };
+
+  const cargarArchivo = useCallback(
+    async (idVerificacion: number, archivoValor?: string | null) => {
+      archivoAbortRef.current?.abort();
+      limpiarArchivoUrl();
+      setArchivoBlobUrl(null);
+      setArchivoTipo(null);
+      setErrorArchivo(null);
+
+      if (!archivoValor) {
+        setCargandoArchivo(false);
+        return;
+      }
+
+      if (archivoValor.startsWith("data:")) {
+        const mimeMatch = archivoValor.match(/^data:([^;]+);/i);
+        setArchivoTipo(mimeMatch ? mimeMatch[1].toLowerCase() : null);
+        setArchivoBlobUrl(archivoValor);
+        setCargandoArchivo(false);
+        return;
+      }
+
+      const controller = new AbortController();
+      archivoAbortRef.current = controller;
+      setCargandoArchivo(true);
+
+      try {
+        const res = await fetch(
+          `${API_BASE_URL}/usuarios/verificaciones/${idVerificacion}/archivo`,
+          {
+            headers: {
+              Authorization: `Bearer ${getToken()}`,
+            },
+            cache: "no-store",
+            signal: controller.signal,
+          },
+        );
+
+        if (!res.ok) {
+          const data: unknown = await res.json().catch(() => null);
+          const mensaje =
+            data &&
+            typeof data === "object" &&
+            "message" in data &&
+            typeof (data as { message?: unknown }).message === "string"
+              ? (data as { message: string }).message
+              : "No se pudo cargar el documento probatorio adjunto.";
+          throw new Error(mensaje);
+        }
+
+        const blob = await res.blob();
+        if (controller.signal.aborted) return;
+
+        const headerMime = res.headers.get("Content-Type");
+        const mime = (headerMime || blob.type || "application/pdf")
+          .split(";")[0]
+          .trim()
+          .toLowerCase();
+
+        const objectUrl = URL.createObjectURL(blob);
+        archivoUrlRef.current = objectUrl;
+        setArchivoTipo(mime);
+        setArchivoBlobUrl(objectUrl);
+      } catch (err: unknown) {
+        if (controller.signal.aborted) return;
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Error al cargar el documento probatorio.";
+        setErrorArchivo(message);
+      } finally {
+        if (!controller.signal.aborted) {
+          setCargandoArchivo(false);
+        }
+      }
+    },
+    [limpiarArchivoUrl],
+  );
 
   const cargarDetalle = useCallback(async () => {
     if (!id) return;
@@ -77,14 +170,15 @@ export function DetalleVerificacion() {
         throw new Error("No se pudo cargar la información de la solicitud.");
       }
 
-      const data = await res.json();
+      const data: SolicitudVerificacionItem = await res.json();
       setSolicitud(data);
+      void cargarArchivo(data.idVerificacion, data.archivo);
     } catch (err: any) {
       setError(err.message || "Error al conectar con el servidor.");
     } finally {
       setCargando(false);
     }
-  }, [id]);
+  }, [id, cargarArchivo]);
 
   useEffect(() => {
     cargarDetalle();
@@ -211,6 +305,9 @@ export function DetalleVerificacion() {
 
   const esPendiente = solicitud.estado === "Pendiente";
   const archivoEsImagen = (() => {
+    if (archivoTipo) {
+      return archivoTipo.startsWith("image/");
+    }
     const archivo = solicitud.archivo;
     if (!archivo) return false;
     if (/^data:image\//i.test(archivo)) return true;
@@ -347,11 +444,27 @@ export function DetalleVerificacion() {
         </div>
 
         <div className="lg:col-span-7 w-full space-y-2">
-          <div className="flex items-center justify-end">
+          <div className="flex items-center justify-end gap-2">
+            {archivoBlobUrl && archivoBlobUrl.startsWith("blob:") && (
+              <a
+                href={archivoBlobUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-md border border-eventos-panel-border bg-eventos-surface hover:bg-eventos-panel-surface px-3 py-1.5 text-xs font-semibold text-eventos-body-text shadow-sm transition-colors font-merriweather"
+              >
+                Abrir en nueva pestaña
+              </a>
+            )}
             <button
               type="button"
-              onClick={cargarDetalle}
-              disabled={cargando || procesando}
+              onClick={() => {
+                if (solicitud?.archivo) {
+                  void cargarArchivo(solicitud.idVerificacion, solicitud.archivo);
+                } else {
+                  void cargarDetalle();
+                }
+              }}
+              disabled={cargando || cargandoArchivo || procesando}
               className="rounded-md border border-eventos-panel-border bg-eventos-surface hover:bg-eventos-panel-surface px-3 py-1.5 text-xs font-semibold text-eventos-body-text shadow-sm transition-colors cursor-pointer disabled:opacity-50 font-merriweather"
             >
               Recargar documento
@@ -359,16 +472,36 @@ export function DetalleVerificacion() {
           </div>
 
           <div className="w-full min-h-130 bg-eventos-divider rounded-2xl border border-eventos-panel-border shadow-inner flex flex-col justify-center items-center overflow-hidden">
-            {solicitud.archivo ? (
+            {cargandoArchivo ? (
+              <div className="flex flex-col items-center justify-center text-eventos-body-text p-8 text-center gap-3">
+                <Clock className="w-8 h-8 animate-spin text-eventos-primary" />
+                <p className="font-merriweather text-sm">
+                  Cargando documento probatorio...
+                </p>
+              </div>
+            ) : errorArchivo ? (
+              <div className="flex flex-col items-center justify-center text-eventos-muted-text p-8 text-center space-y-2">
+                <FileText className="w-16 h-16 text-eventos-placeholder-text" />
+                <p className="font-merriweather font-medium text-base text-eventos-body-text">
+                  No se pudo mostrar el documento
+                </p>
+                <p className="text-sm text-eventos-muted-text max-w-sm">
+                  {errorArchivo}
+                </p>
+              </div>
+            ) : archivoBlobUrl ? (
               archivoEsImagen ? (
                 <img
-                  src={solicitud.archivo}
+                  src={archivoBlobUrl}
                   alt="Documento probatorio adjunto"
+                  onError={() =>
+                    setErrorArchivo("No se pudo renderizar la imagen probatoria.")
+                  }
                   className="max-h-130 w-full object-contain bg-eventos-surface"
                 />
               ) : (
                 <iframe
-                  src={solicitud.archivo}
+                  src={archivoBlobUrl}
                   title="Documento probatorio adjunto"
                   className="w-full h-full min-h-130 border-0 bg-eventos-surface"
                 />

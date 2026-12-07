@@ -413,19 +413,9 @@ export class UsuariosService {
 
     let archivoUrl: string | null = null;
     if (verif.archivo && verif.archivo.trim() !== '') {
-      if (verif.archivo.startsWith('data:')) {
-        archivoUrl = verif.archivo;
-      } else {
-        try {
-          archivoUrl = await this.storageService.privateUrl(verif.archivo, 600);
-        } catch (error) {
-          const err = error as Error;
-          this.logger.error(
-            `Error al generar URL firmada para verificación ${verif.idVerificacion}: ${err?.message ?? String(error)}`,
-          );
-          archivoUrl = null;
-        }
-      }
+      archivoUrl = verif.archivo.startsWith('data:')
+        ? verif.archivo
+        : `/api/usuarios/verificaciones/${verif.idVerificacion}/archivo`;
     }
 
     return {
@@ -442,6 +432,124 @@ export class UsuariosService {
       numeroBoleta: verif.informacionAdicional || null,
       informacionAdicional: verif.informacionAdicional || null,
       archivo: archivoUrl,
+    };
+  }
+
+  private detectarTipoDocumento(
+    buffer: Buffer,
+    key?: string | null,
+    fallbackMime?: string | null,
+  ): { contentType: string; extension: string } {
+    if (
+      buffer.length >= 5 &&
+      buffer.subarray(0, 5).toString('ascii') === '%PDF-'
+    ) {
+      return { contentType: 'application/pdf', extension: 'pdf' };
+    }
+    if (
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff
+    ) {
+      return { contentType: 'image/jpeg', extension: 'jpg' };
+    }
+    if (
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a
+    ) {
+      return { contentType: 'image/png', extension: 'png' };
+    }
+
+    const mime = (fallbackMime ?? '').toLowerCase();
+    if (mime === 'image/jpeg' || mime === 'image/jpg') {
+      return { contentType: 'image/jpeg', extension: 'jpg' };
+    }
+    if (mime === 'image/png') {
+      return { contentType: 'image/png', extension: 'png' };
+    }
+    if (mime === 'application/pdf') {
+      return { contentType: 'application/pdf', extension: 'pdf' };
+    }
+
+    const lowerKey = (key ?? '').toLowerCase();
+    if (lowerKey.endsWith('.jpg') || lowerKey.endsWith('.jpeg')) {
+      return { contentType: 'image/jpeg', extension: 'jpg' };
+    }
+    if (lowerKey.endsWith('.png')) {
+      return { contentType: 'image/png', extension: 'png' };
+    }
+    return { contentType: 'application/pdf', extension: 'pdf' };
+  }
+
+  // SUBDIRECCIÓN: Obtener el archivo probatorio (PDF o imagen) de una solicitud de verificación
+  async obtenerArchivoVerificacion(id: number): Promise<{
+    buffer: Buffer;
+    contentType: string;
+    nombreArchivo: string;
+  }> {
+    let verif = await this.verificacionRepository.findOne({
+      where: { idVerificacion: id },
+    });
+
+    if (!verif) {
+      verif = await this.verificacionRepository.findOne({
+        where: { idUsuario: id },
+        order: { fecha: 'DESC', idVerificacion: 'DESC' },
+      });
+    }
+
+    if (!verif) {
+      throw new NotFoundException(
+        'Solicitud de verificación no encontrada.',
+      );
+    }
+
+    if (!verif.archivo || verif.archivo.trim() === '') {
+      throw new NotFoundException(
+        'La solicitud no cuenta con un documento probatorio adjunto.',
+      );
+    }
+
+    if (verif.archivo.startsWith('data:')) {
+      const match = verif.archivo.match(/^data:([^;]+);base64,(.+)$/s);
+      if (!match) {
+        throw new BadRequestException(
+          'El documento probatorio almacenado tiene un formato inválido.',
+        );
+      }
+      const buffer = Buffer.from(match[2], 'base64');
+      const { contentType, extension } = this.detectarTipoDocumento(
+        buffer,
+        null,
+        match[1],
+      );
+      return {
+        buffer,
+        contentType,
+        nombreArchivo: `verificacion-${verif.idVerificacion}.${extension}`,
+      };
+    }
+
+    const { buffer, contentType: s3ContentType } =
+      await this.storageService.getObjectBuffer(verif.archivo, 'private');
+    const { contentType, extension } = this.detectarTipoDocumento(
+      buffer,
+      verif.archivo,
+      s3ContentType,
+    );
+
+    return {
+      buffer,
+      contentType,
+      nombreArchivo: `verificacion-${verif.idVerificacion}.${extension}`,
     };
   }
 

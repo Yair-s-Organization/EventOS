@@ -67,11 +67,11 @@ export function FormField({
       {!readOnly && (
         <span
           aria-live="polite"
-          className={`font-merriweather mt-1 block min-h-5 text-[13px] leading-5 sm:text-sm ${
-            errorMessage ? "text-eventos-error" : "text-black"
+          className={`font-merriweather mt-1 block min-h-5 text-[13px]leading-5 ${
+            errorMessage ? "text-eventos-error" : "text-gray-500"
           }`}
         >
-          {errorMessage ?? mensajeAyuda}
+          {errorMessage || mensajeAyuda}
         </span>
       )}
     </div>

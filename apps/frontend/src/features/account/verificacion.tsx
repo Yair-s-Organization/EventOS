@@ -95,7 +95,7 @@ export function Verificacion() {
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="rounded-xl border-2 border-eventos-primary/30 bg-eventos-primary-light p-4 sm:p-5 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-eventos-primary">
-                  Paso 1 · Selecciona tu perfil
+                  Selecciona tu perfil
                 </p>
                 <FormField
                   label="Tipo de perfil"
